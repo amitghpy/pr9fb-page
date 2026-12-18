@@ -1,168 +1,611 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#0D0D12"
-    android:orientation="vertical">
+package com.pr9fb.lite
 
-    <!-- ROW 1: TOOLS TOOLBAR -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:background="#151520"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingTop="4dp">
+import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.webkit.CookieManager
+import android.webkit.HttpAuthHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebStorage
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
+import java.io.ByteArrayInputStream
 
-        <TextView
-            android:id="@+id/btnEnterCookie"
-            android:layout_width="0dp"
-            android:layout_height="32dp"
-            android:layout_weight="1.35"
-            android:background="@drawable/bg_btn_blue"
-            android:gravity="center"
-            android:text="🍪 Enter Cookie"
-            android:textColor="#FFFFFF"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+class MainActivity : AppCompatActivity() {
 
-        <TextView
-            android:id="@+id/btnClearData"
-            android:layout_width="0dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1.05"
-            android:background="@drawable/bg_btn_red"
-            android:gravity="center"
-            android:text="🧹 Clear Data"
-            android:textColor="#FFFFFF"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+    private lateinit var webView: WebView
+    private lateinit var progressBar: ProgressBar
+    private lateinit var btnEnterCookie: TextView
+    private lateinit var btnClearData: TextView
+    private lateinit var btnProxy: TextView
+    private lateinit var btnReload: TextView
+    private lateinit var etUrl: EditText
+    private lateinit var btnGo: TextView
+    private lateinit var cbDesktop: CheckBox
+    private lateinit var cbFastMode: CheckBox
+    private lateinit var prefs: SharedPreferences
 
-        <TextView
-            android:id="@+id/btnProxy"
-            android:layout_width="0dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="0.85"
-            android:background="@drawable/bg_btn_dark"
-            android:gravity="center"
-            android:text="🌐 Proxy"
-            android:textColor="#9CA3AF"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+    private var proxyActive = false
+    private var proxyUser = ""
+    private var proxyPass = ""
+    private var isDesktopMode = false
+    private var isFastMode = true
 
-        <TextView
-            android:id="@+id/btnReload"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_btn_dark"
-            android:gravity="center"
-            android:text="⟳"
-            android:textColor="#E5E7EB"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+    companion object {
+        private const val PHONE_UA =
+            "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.6613.127 Mobile Safari/537.36"
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
-    <!-- ROW 2: URL / SEARCH BAR -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:background="#151520"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp">
+        private const val MOBILE_TARGET_URL = "https://m.facebook.com/pages"
+        private const val DESKTOP_TARGET_URL = "https://web.facebook.com/pages"
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_btn_dark"
-            android:gravity="center"
-            android:paddingHorizontal="7dp"
-            android:text="FR"
-            android:textColor="#38BDF8"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+        private val BLOCKED_EXTENSIONS = listOf(
+            ".mp4", ".webm", ".m3u8", ".mp3", ".wav", ".ogg",
+            ".woff", ".woff2", ".ttf", ".otf",
+            ".jpg", ".jpeg", ".png", ".webp", ".gif", ".ico", ".svg"
+        )
+        private val BLOCKED_KEYWORDS = listOf(
+            "/ajax/bz", "logging_client_events", "pixel.facebook",
+            "video.", "doubleclick.net", "google-analytics.com"
+        )
+    }
 
-        <EditText
-            android:id="@+id/etUrl"
-            android:layout_width="0dp"
-            android:layout_height="30dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_input"
-            android:hint="https://m.facebook.com/pages"
-            android:imeOptions="actionGo"
-            android:inputType="textUri"
-            android:paddingHorizontal="10dp"
-            android:selectAllOnFocus="true"
-            android:singleLine="true"
-            android:textColor="#E5E7EB"
-            android:textColorHint="#6B7280"
-            android:textSize="11sp" />
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
 
-        <TextView
-            android:id="@+id/btnGo"
-            android:layout_width="38dp"
-            android:layout_height="30dp"
-            android:layout_marginStart="5dp"
-            android:background="@drawable/bg_btn_green"
-            android:gravity="center"
-            android:text="GO"
-            android:textColor="#000000"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+        prefs = getSharedPreferences("pr9fb_prefs", Context.MODE_PRIVATE)
+        isDesktopMode = prefs.getBoolean("desktop_mode", false)
+        isFastMode = prefs.getBoolean("fast_mode", true)
 
-    <!-- ROW 3: DESKTOP MODE & FAST PROXY CHECKBOXES -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="32dp"
-        android:background="#11111A"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="8dp">
+        webView = findViewById(R.id.webView)
+        progressBar = findViewById(R.id.progressBar)
+        btnEnterCookie = findViewById(R.id.btnEnterCookie)
+        btnClearData = findViewById(R.id.btnClearData)
+        btnProxy = findViewById(R.id.btnProxy)
+        btnReload = findViewById(R.id.btnReload)
+        etUrl = findViewById(R.id.etUrl)
+        btnGo = findViewById(R.id.btnGo)
+        cbDesktop = findViewById(R.id.cbDesktop)
+        cbFastMode = findViewById(R.id.cbFastMode)
 
-        <CheckBox
-            android:id="@+id/cbDesktop"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="14dp"
-            android:buttonTint="#3B82F6"
-            android:text="🖥️ Desktop Mode"
-            android:textColor="#E5E7EB"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+        cbDesktop.isChecked = isDesktopMode
+        cbFastMode.isChecked = isFastMode
 
-        <CheckBox
-            android:id="@+id/cbFastMode"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:buttonTint="#10B981"
-            android:checked="true"
-            android:text="⚡ Fast Load (Proxy)"
-            android:textColor="#10B981"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+        setupLiteWebView()
+        setupListeners()
+        restoreSavedProxyIfEnabled()
+        enforceFrenchLocaleCookie()
 
-    <!-- THIN PROGRESS BAR -->
-    <ProgressBar
-        android:id="@+id/progressBar"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="2dp"
-        android:max="100"
-        android:progressTint="#3B82F6"
-        android:visibility="gone" />
+        loadUrlFrench(getTargetPagesUrl())
+    }
 
-    <!-- FRENCH WEBVIEW -->
-    <WebView
-        android:id="@+id/webView"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+    private fun getTargetPagesUrl(): String {
+        return if (isDesktopMode) DESKTOP_TARGET_URL else MOBILE_TARGET_URL
+    }
 
-</LinearLayout>
+    private fun getRequestHeaders(): Map<String, String> {
+        return if (isDesktopMode) {
+            mapOf(
+                "Accept-Language" to "fr-FR,fr;q=0.9",
+                "User-Agent" to DESKTOP_UA,
+                "Sec-CH-UA-Mobile" to "?0",
+                "Sec-CH-UA-Platform" to "\"Windows\""
+            )
+        } else {
+            mapOf(
+                "Accept-Language" to "fr-FR,fr;q=0.9"
+            )
+        }
+    }
+
+    private fun enforceFrenchLocaleCookie() {
+        val cm = CookieManager.getInstance()
+        val frCookie = "locale=fr_FR; Domain=.facebook.com; Path=/; Secure"
+        cm.setCookie("https://m.facebook.com", frCookie)
+        cm.setCookie("https://web.facebook.com", frCookie)
+        cm.setCookie("https://www.facebook.com", frCookie)
+        cm.flush()
+    }
+
+    private fun loadUrlFrench(url: String) {
+        etUrl.setText(url)
+        webView.loadUrl(url, getRequestHeaders())
+    }
+
+    private fun applySpeedAndModeSettings() {
+        webView.settings.apply {
+            userAgentString = if (isDesktopMode) DESKTOP_UA else PHONE_UA
+            loadsImagesAutomatically = !isFastMode
+            blockNetworkImage = isFastMode
+            useWideViewPort = true
+            loadWithOverviewMode = true
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupLiteWebView() {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setAcceptThirdPartyCookies(webView, true)
+
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            setGeolocationEnabled(false)
+            allowFileAccess = false
+            allowContentAccess = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
+        }
+        applySpeedAndModeSettings()
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                if (newProgress < 100) {
+                    progressBar.visibility = View.VISIBLE
+                    progressBar.progress = newProgress
+                } else {
+                    progressBar.visibility = View.GONE
+                }
+            }
+        }
+
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val url = request?.url?.toString() ?: return false
+                // Force stay on web.facebook.com when Desktop Mode is ON
+                if (isDesktopMode && url.contains("://m.facebook.com")) {
+                    val desktopUrl = url.replace("://m.facebook.com", "://web.facebook.com")
+                    loadUrlFrench(desktopUrl)
+                    return true
+                }
+                return false
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                if (isFastMode && request != null) {
+                    val url = request.url.toString().lowercase()
+                    val cleanPath = url.substringBefore("?")
+                    val isBlockedExt = BLOCKED_EXTENSIONS.any { cleanPath.endsWith(it) }
+                    val isBlockedKey = BLOCKED_KEYWORDS.any { url.contains(it) }
+                    if (isBlockedExt || isBlockedKey) {
+                        return WebResourceResponse(
+                            "text/plain",
+                            "utf-8",
+                            ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                if (!url.isNullOrBlank() && !etUrl.hasFocus()) {
+                    etUrl.setText(url)
+                }
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                if (!url.isNullOrBlank() && !etUrl.hasFocus()) {
+                    etUrl.setText(url)
+                }
+            }
+
+            override fun onReceivedHttpAuthRequest(
+                view: WebView?,
+                handler: HttpAuthHandler?,
+                host: String?,
+                realm: String?
+            ) {
+                if (proxyActive && proxyUser.isNotEmpty()) {
+                    handler?.proceed(proxyUser, proxyPass)
+                } else {
+                    super.onReceivedHttpAuthRequest(view, handler, host, realm)
+                }
+            }
+        }
+    }
+
+    private fun setupListeners() {
+        btnEnterCookie.setOnClickListener { showCookieDialog() }
+        btnClearData.setOnClickListener { clearAllBrowserData() }
+        btnProxy.setOnClickListener { showProxyDialog() }
+
+        btnReload.setOnClickListener {
+            val current = webView.url
+            if (current.isNullOrBlank() || current == "about:blank") {
+                loadUrlFrench(getTargetPagesUrl())
+            } else {
+                loadUrlFrench(current)
+            }
+        }
+
+        btnGo.setOnClickListener { navigateFromSearchBar() }
+
+        etUrl.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                navigateFromSearchBar()
+                true
+            } else {
+                false
+            }
+        }
+
+        cbDesktop.setOnCheckedChangeListener { _, isChecked ->
+            isDesktopMode = isChecked
+            prefs.edit().putBoolean("desktop_mode", isDesktopMode).apply()
+            applySpeedAndModeSettings()
+
+            val current = webView.url ?: ""
+            val updatedUrl = when {
+                isDesktopMode && current.contains("://m.facebook.com") ->
+                    current.replace("://m.facebook.com", "://web.facebook.com")
+                isDesktopMode && current.contains("://www.facebook.com") ->
+                    current.replace("://www.facebook.com", "://web.facebook.com")
+                !isDesktopMode && current.contains("://web.facebook.com") ->
+                    current.replace("://web.facebook.com", "://m.facebook.com")
+                !isDesktopMode && current.contains("://www.facebook.com") ->
+                    current.replace("://www.facebook.com", "://m.facebook.com")
+                current.isBlank() || current == "about:blank" -> getTargetPagesUrl()
+                else -> current
+            }
+            toast(if (isDesktopMode) "🖥️ Desktop Mode ON" else "📱 Phone Mode ON")
+            loadUrlFrench(updatedUrl)
+        }
+
+        cbFastMode.setOnCheckedChangeListener { _, isChecked ->
+            isFastMode = isChecked
+            prefs.edit().putBoolean("fast_mode", isFastMode).apply()
+            applySpeedAndModeSettings()
+            toast(if (isFastMode) "⚡ Fast Proxy Mode ON (Media Blocked)" else "🖼️ Full Media Mode ON")
+            if (!webView.url.isNullOrBlank() && webView.url != "about:blank") {
+                webView.reload()
+            }
+        }
+    }
+
+    private fun navigateFromSearchBar() {
+        val raw = etUrl.text.toString().trim()
+        if (raw.isEmpty()) return
+
+        hideKeyboard()
+        etUrl.clearFocus()
+
+        var target = when {
+            raw.startsWith("http://", true) || raw.startsWith("https://", true) -> raw
+            raw.contains(".") && !raw.contains(" ") -> "https://$raw"
+            else -> "https://www.google.com/search?hl=fr&q=${android.net.Uri.encode(raw)}"
+        }
+        if (isDesktopMode && target.contains("://m.facebook.com")) {
+            target = target.replace("://m.facebook.com", "://web.facebook.com")
+        }
+        loadUrlFrench(target)
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(etUrl.windowToken, 0)
+    }
+
+    // ==========================================
+    // ENTER COOKIE & INJECT -> /pages (STRICT FRENCH)
+    // ==========================================
+    private fun showCookieDialog() {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_cookie, null)
+        val etCookie = view.findViewById<EditText>(R.id.etCookieInput)
+        val btnPaste = view.findViewById<TextView>(R.id.btnPasteCookie)
+        val btnInject = view.findViewById<TextView>(R.id.btnInjectAndGo)
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        btnPaste.setOnClickListener {
+            val clip = getClipboardText()
+            if (clip.isNotBlank()) {
+                etCookie.setText(clip.trim())
+                etCookie.setSelection(etCookie.text.length)
+            } else {
+                toast("Clipboard empty")
+            }
+        }
+
+        btnInject.setOnClickListener {
+            val raw = etCookie.text.toString().trim()
+            if (raw.isEmpty()) {
+                toast("Paste cookie first!")
+                return@setOnClickListener
+            }
+            dialog.dismiss()
+            injectCookiesAndGo(raw)
+        }
+
+        dialog.show()
+    }
+
+    private fun injectCookiesAndGo(rawCookieStr: String) {
+        val cleaned = rawCookieStr
+            .removePrefix("Cookie:")
+            .removePrefix("cookie:")
+            .replace("\n", "")
+            .replace("\r", "")
+            .trim()
+
+        val cm = CookieManager.getInstance()
+        cm.removeAllCookies {
+            val domains = listOf(
+                "https://m.facebook.com",
+                "https://web.facebook.com",
+                "https://www.facebook.com"
+            )
+
+            var count = 0
+            for (pair in cleaned.split(";")) {
+                val trimmed = pair.trim()
+                val idx = trimmed.indexOf('=')
+                if (idx <= 0) continue
+                val key = trimmed.substring(0, idx).trim()
+                val value = trimmed.substring(idx + 1).trim()
+                if (key.isEmpty()) continue
+                if (key.equals("locale", ignoreCase = true)) continue
+
+                val cookieHeader = "$key=$value; Domain=.facebook.com; Path=/; Secure"
+                for (url in domains) {
+                    cm.setCookie(url, cookieHeader)
+                }
+                count++
+            }
+
+            val frLocale = "locale=fr_FR; Domain=.facebook.com; Path=/; Secure"
+            for (url in domains) {
+                cm.setCookie(url, frLocale)
+            }
+            cm.flush()
+
+            runOnUiThread {
+                if (count > 0) {
+                    toast("Injected $count cookies (FR) → /pages")
+                    webView.postDelayed({ loadUrlFrench(getTargetPagesUrl()) }, 300)
+                } else {
+                    toast("Invalid cookie format!")
+                }
+            }
+        }
+    }
+
+    // ==========================================
+    // ULTRA-FAST CLEAR DATA
+    // ==========================================
+    private fun clearAllBrowserData() {
+        webView.stopLoading()
+        val cm = CookieManager.getInstance()
+        cm.removeAllCookies {
+            cm.flush()
+            runOnUiThread {
+                WebStorage.getInstance().deleteAllData()
+                webView.clearCache(true)
+                webView.clearHistory()
+                webView.clearFormData()
+                enforceFrenchLocaleCookie()
+                webView.loadUrl("about:blank")
+                etUrl.setText("")
+                toast("🧹 Data Cleared!")
+            }
+        }
+    }
+
+    // ==========================================
+    // PROXY SUPPORT (HTTP / HTTPS / SOCKS5 + Auth)
+    // ==========================================
+    private fun showProxyDialog() {
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_proxy, null)
+        val rbHttp = view.findViewById<RadioButton>(R.id.rbHttp)
+        val rbSocks5 = view.findViewById<RadioButton>(R.id.rbSocks5)
+        val etProxy = view.findViewById<EditText>(R.id.etProxyString)
+        val btnOff = view.findViewById<TextView>(R.id.btnProxyOff)
+        val btnConnect = view.findViewById<TextView>(R.id.btnProxyConnect)
+
+        val savedType = prefs.getString("proxy_type", "http")
+        if (savedType == "socks5") rbSocks5.isChecked = true else rbHttp.isChecked = true
+        etProxy.setText(prefs.getString("proxy_raw", ""))
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(view)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        btnOff.setOnClickListener {
+            disableProxy()
+            dialog.dismiss()
+        }
+
+        btnConnect.setOnClickListener {
+            val raw = etProxy.text.toString().trim()
+            if (raw.isEmpty()) {
+                toast("Enter ip:port first!")
+                return@setOnClickListener
+            }
+            val scheme = if (rbSocks5.isChecked) "socks5" else "http"
+            applyProxy(scheme, raw, save = true)
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun restoreSavedProxyIfEnabled() {
+        val enabled = prefs.getBoolean("proxy_enabled", false)
+        val raw = prefs.getString("proxy_raw", "") ?: ""
+        val scheme = prefs.getString("proxy_type", "http") ?: "http"
+        if (enabled && raw.isNotBlank()) {
+            applyProxy(scheme, raw, save = false)
+        } else {
+            updateProxyButtonUi(false)
+        }
+    }
+
+    private fun parseProxyInput(raw: String): Triple<String, String, String>? {
+        val clean = raw
+            .removePrefix("http://")
+            .removePrefix("https://")
+            .removePrefix("socks5://")
+            .trim()
+
+        if (clean.contains("@")) {
+            val atParts = clean.split("@", limit = 2)
+            val authParts = atParts[0].split(":", limit = 2)
+            val hostPort = atParts[1]
+            if (hostPort.contains(":")) {
+                val u = authParts.getOrElse(0) { "" }
+                val p = authParts.getOrElse(1) { "" }
+                return Triple(hostPort, u, p)
+            }
+            return null
+        }
+
+        val parts = clean.split(":")
+        return when {
+            parts.size == 2 -> Triple("${parts[0]}:${parts[1]}", "", "")
+            parts.size >= 4 -> Triple("${parts[0]}:${parts[1]}", parts[2], parts.drop(3).joinToString(":"))
+            else -> null
+        }
+    }
+
+    private fun applyProxy(scheme: String, raw: String, save: Boolean) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            toast("In-app proxy not supported on this WebView; use system VPN/Proxy")
+            return
+        }
+
+        val parsed = parseProxyInput(raw)
+        if (parsed == null) {
+            toast("Invalid proxy! Use ip:port or ip:port:user:pass")
+            return
+        }
+
+        val (hostPort, user, pass) = parsed
+        proxyUser = user
+        proxyPass = pass
+
+        val proxyRule = "$scheme://$hostPort"
+        try {
+            val config = ProxyConfig.Builder()
+                .addProxyRule(proxyRule)
+                .build()
+
+            ProxyController.getInstance().setProxyOverride(
+                config,
+                { it.run() },
+                {
+                    proxyActive = true
+                    if (save) {
+                        prefs.edit()
+                            .putBoolean("proxy_enabled", true)
+                            .putString("proxy_type", scheme)
+                            .putString("proxy_raw", raw)
+                            .apply()
+                    }
+                    runOnUiThread {
+                        updateProxyButtonUi(true)
+                        toast("Proxy ON: $hostPort")
+                    }
+                }
+            )
+        } catch (e: Exception) {
+            toast("Proxy error: ${e.message}")
+        }
+    }
+
+    private fun disableProxy() {
+        proxyActive = false
+        proxyUser = ""
+        proxyPass = ""
+        prefs.edit().putBoolean("proxy_enabled", false).apply()
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            try {
+                ProxyController.getInstance().clearProxyOverride({ it.run() }) {
+                    runOnUiThread {
+                        updateProxyButtonUi(false)
+                        toast("Proxy OFF (Direct / System)")
+                    }
+                }
+                return
+            } catch (_: Exception) {}
+        }
+        updateProxyButtonUi(false)
+        toast("Proxy OFF (Direct / System)")
+    }
+
+    private fun updateProxyButtonUi(active: Boolean) {
+        if (active) {
+            btnProxy.text = "🌐 ON"
+            btnProxy.setTextColor(Color.parseColor("#10B981"))
+        } else {
+            btnProxy.text = "🌐 Proxy"
+            btnProxy.setTextColor(Color.parseColor("#9CA3AF"))
+        }
+    }
+
+    // ==========================================
+    // UTILS
+    // ==========================================
+    private fun getClipboardText(): String {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = clipboard.primaryClip
+        if (clip != null && clip.itemCount > 0) {
+            return clip.getItemAt(0).coerceToText(this).toString()
+        }
+        return ""
+    }
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
+        }
+    }
+}
