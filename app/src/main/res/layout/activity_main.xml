@@ -69,12 +69,11 @@
     <!-- ROW 2: URL / SEARCH BAR -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="40dp"
+        android:layout_height="38dp"
         android:background="#151520"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="8dp"
-        android:paddingBottom="5dp">
+        android:paddingHorizontal="8dp">
 
         <TextView
             android:layout_width="wrap_content"
@@ -117,6 +116,38 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- ROW 3: DESKTOP MODE & FAST PROXY CHECKBOXES -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:background="#11111A"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <CheckBox
+            android:id="@+id/cbDesktop"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="14dp"
+            android:buttonTint="#3B82F6"
+            android:text="🖥️ Desktop Mode"
+            android:textColor="#E5E7EB"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <CheckBox
+            android:id="@+id/cbFastMode"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:buttonTint="#10B981"
+            android:checked="true"
+            android:text="⚡ Fast Load (Proxy)"
+            android:textColor="#10B981"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- THIN PROGRESS BAR -->
     <ProgressBar
         android:id="@+id/progressBar"
@@ -127,7 +158,7 @@
         android:progressTint="#3B82F6"
         android:visibility="gone" />
 
-    <!-- FRENCH PHONE-MODE WEBVIEW -->
+    <!-- FRENCH WEBVIEW -->
     <WebView
         android:id="@+id/webView"
         android:layout_width="match_parent"
